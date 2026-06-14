@@ -46,9 +46,11 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
     
     public subscript(key: K) -> V? {
         get {
-            self.get(forKey: key)
+            lock.lock(); defer { lock.unlock() }
+            return self.get(forKey: key)
         }
         set {
+            lock.lock(); defer { lock.unlock() }
             guard let value = newValue else {
                 self.removeFromCache(key)
                 return
@@ -92,26 +94,34 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
     
     /// Helpers - Private Methods
     private func removeFromCache(_ key: K? = nil) {
-        if let nodeKey = key {
+        // Key was passed in. This means the key is getting removed.
+        // Detach the corresponding node and remove the key from dict.
+        if let nodeKey = key, let node = dict[nodeKey] {
+            self.detach(node: node)
             dict[nodeKey] = nil
             return
         }
         
-        if let nodeToRemove = self.removeFromBack() {
-            dict[nodeToRemove.key] = nil
+        // Key wasn't passed in, this could be capacity-forced eviction.
+        // Detach the tail node and remove the key from the dict.
+        if let node = self.removeFromBack() {
+            self.detach(node: node)
+            dict[node.key] = nil
             return
         }
     }
     
     private func moveToTheFront(_ node: Node<K, V>) {
-        if node === head { return }
-        if node === tail { tail = tail?.prev }
-                
         self.detach(node: node)
         self.updateHead(with: node)
     }
     
     private func detach(node: Node<K, V>) {
+        // Reseat endpoint first, while
+        // node's links are intact
+        if node === head { head = node.next }
+        if node === tail { tail = node.prev }
+        
         node.next?.prev = node.prev
         node.prev?.next = node.next
         node.next = nil; node.prev = nil
