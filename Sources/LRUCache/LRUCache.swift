@@ -52,7 +52,7 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         set {
             lock.lock(); defer { lock.unlock() }
             guard let value = newValue else {
-                self.removeKeyFromCache(key) // Cache[key] = nil called, remove the key-value from Cache
+                self.removeValue(forKey: key) // Cache[key] = nil called, remove the key-value from Cache
                 return
             }
             self.set(value: value, forKey: key)
@@ -80,7 +80,7 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         // Key does not exist. Check for Capacity.
         // If Cache is at Capacity, then evict (remove tail)
         if dict.count == capacity {
-            self.triggerCacheEviction()
+            self.evictTail()
         }
         
         // Create node and add to the front.
@@ -91,24 +91,20 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         dict[key] = node
     }
     
-    private func triggerCacheEviction() {
+    private func evictTail() {
         // This could be capacity-forced eviction due to cache being full.
         // Detach the tail node and remove the key from the dict.
-        if let node = tail {
-            self.detach(node: node)
-            dict[node.key] = nil
-            return
-        }
+        guard let node = tail else { return }
+        self.detach(node: node)
+        dict[node.key] = nil
     }
     
-    private func removeKeyFromCache(_ key: K) {
+    private func removeValue(forKey key: K) {
         // Key was passed in. This means the key is getting removed.
         // Detach the corresponding node and remove the key from dict.
-        if let node = dict[key] {
-            self.detach(node: node)
-            dict[key] = nil
-            return
-        }
+        guard let node = dict[key] else { return }
+        self.detach(node: node)
+        dict[key] = nil
     }
     
     private func moveToTheFront(_ node: Node<K, V>) {
