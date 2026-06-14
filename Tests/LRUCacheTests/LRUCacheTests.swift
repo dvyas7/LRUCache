@@ -5,7 +5,7 @@ import Testing
 func example() async throws {
     // Write your test here and use APIs like `#expect(...)` to check expected conditions.
     
-    let cache = LRUCache<Int, Int>(capacity: 5)
+    let cache = LRUCache<Int, Int>(capacity: 3)
     
     #expect(cache.get(forKey: 1) == nil)
     
@@ -21,7 +21,7 @@ func example() async throws {
     cache.set(value: 56, forKey: 3)
     cache.set(value: 6, forKey: 4)
     cache.set(value: 17, forKey: 5)
-        
+    cache.printCacheList()
     #expect(cache.size == 3)
     
 }
@@ -46,4 +46,22 @@ func testCacheConcurrency() async throws {
     let value = cache.get(forKey: 1)
     #expect(value != nil)
     #expect((0..<5).contains(value!))  // some writer's value won, don't care which
+}
+
+@Test
+func testCacheWorksWithStringTypes() async throws {
+    let cache = LRUCache<String, String>(capacity: 3)
+    cache.set(value: "one", forKey: "1")
+    cache.set(value: "two", forKey: "2")
+    cache.set(value: "three", forKey: "3")
+    
+    #expect(cache.get(forKey: "1") == "one")
+    
+    cache.set(value: "four", forKey: "4")
+    cache.set(value: "six", forKey: "6")
+    
+    #expect(cache.size == 3)
+    #expect(cache.get(forKey: "2") == nil)
+    #expect(cache.get(forKey: "3") == nil)
+    
 }

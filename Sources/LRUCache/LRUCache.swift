@@ -33,7 +33,7 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching { // A
     private let lock = NSLock()
     public private(set) var capacity: Int // Added `public` after review
     
-    init(capacity: Int) {
+    public init(capacity: Int) {
         precondition(capacity > 0) // Added after review
         self.capacity = capacity
     }
@@ -91,6 +91,7 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching { // A
     private func removeFromBack() -> Node<K, V>? {
         var nodeToRemove: Node<K, V>? = nil
         guard head !== tail else {
+            nodeToRemove = head   // Added after review
             head = nil; tail = nil
             return nodeToRemove
         }
@@ -98,6 +99,11 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching { // A
         nodeToRemove = tail
         tail = tail?.prev
         tail?.next = nil
+        
+        if let key = nodeToRemove?.key, let value = nodeToRemove?.value {
+            print("Evicting : [\(key) : \(value)]")
+            self.printCacheList()
+        }
         return nodeToRemove
     }
     
@@ -110,5 +116,21 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching { // A
         head?.prev = node
         node.next = head
         head = node // Added after review
+    }
+    
+    /// Helpers - Public
+    ///
+    public func printCacheList() {
+        var current = head
+        while current != nil {
+            defer { current = current?.next }
+            if current !== head {
+                print(" -> ", terminator: "")
+            }
+            if let key = current?.key, let value = current?.value {
+                print("[\(key) : \(value)]", terminator: "")
+            }
+        }
+        print() // Added from review. This forces a new line
     }
 }
