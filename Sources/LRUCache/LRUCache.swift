@@ -59,7 +59,7 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         }
     }
     
-    /// Helpers - Private Methods
+    // MARK: - Private Methods
     private func get(forKey key: K) -> V? {
         guard let node = dict[key] else {
             return nil
@@ -91,20 +91,22 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         dict[key] = node
     }
     
-    private func evictTail() {
-        // This could be capacity-forced eviction due to cache being full.
-        // Detach the tail node and remove the key from the dict.
-        guard let node = tail else { return }
-        self.detach(node: node)
-        dict[node.key] = nil
-    }
-    
     private func removeValue(forKey key: K) {
         // Key was passed in. This means the key is getting removed.
         // Detach the corresponding node and remove the key from dict.
         guard let node = dict[key] else { return }
         self.detach(node: node)
         dict[key] = nil
+    }
+    
+    // MARK: - Node-Based helpers
+    
+    private func evictTail() {
+        // This could be capacity-forced eviction due to cache being full.
+        // Detach the tail node and remove the key from the dict.
+        guard let node = tail else { return }
+        self.detach(node: node)
+        dict[node.key] = nil
     }
     
     private func moveToTheFront(_ node: Node<K, V>) {
@@ -138,8 +140,8 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         head = node
     }
     
-    /// Helpers - Public
-    ///
+    // MARK: - Public Helpers
+
     public func printCacheList() {
         lock.lock(); defer { lock.unlock() }
         
