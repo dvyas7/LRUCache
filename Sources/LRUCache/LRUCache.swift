@@ -1,2 +1,109 @@
 // The Swift Programming Language
 // https://docs.swift.org/swift-book
+
+
+import Foundation
+
+public protocol Caching {
+    associatedtype K: Hashable
+    associatedtype V
+    
+    func get(forKey: K) -> V?
+    func set(value: V, forKey: K)
+    var capacity: Int { get }
+    var size: Int { get }
+}
+
+private final class Node<K: Hashable, V> {
+    let key: K
+    var value: V
+    var next: Node?
+    var prev: Node?
+    
+    init(key: K, value: V) {
+        self.key = key
+        self.value = value
+    }
+}
+
+final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
+    private var dict: [K: Node<K, V>] = [:]
+    private var head: Node<K, V>?
+    private var tail: Node<K, V>?
+    private let lock = NSLock()
+    private(set) var capacity: Int
+    
+    init(capacity: Int) {
+        self.capacity = capacity
+    }
+    
+    var size: Int { dict.count }
+    
+    func get(forKey key: K) -> V? {
+        lock.lock(); defer { lock.unlock() }
+        guard let node = dict[key] else { return nil }
+        self.moveToTheFront(node)
+        return node.value
+    }
+    
+    func set(value: V, forKey key: K) {
+        lock.lock(); defer { lock.unlock() }
+        
+        // Check if the key already exits.
+        // If it does then move at the front
+        if let node = dict[key] {
+            node.value = value
+            self.moveToTheFront(node)
+            return
+        }
+        
+        // Key does not exist. Check for Capacity.
+        // If Cache is at Capacity, then evict (remove tail)
+        if dict.count == capacity {
+            if let removedNode = self.removeFromBack() {
+                dict[removedNode.key] = nil
+            }
+        }
+        
+        // Create node and add to the front.
+        let node = Node(key: key, value: value)
+        self.updateHead(with: node)
+        
+        // Finally, add key to the dictionary
+        dict[key] = node
+    }
+    
+    /// Helpers
+    private func moveToTheFront(_ node: Node<K, V>) {
+        if node === head { return }
+        
+        node.next?.prev = node.prev
+        node.prev?.next = node.next
+        
+        self.updateHead(with: node)
+    }
+    
+    private func removeFromBack() -> Node<K, V>? {
+        var nodeToRemove: Node<K, V>? = nil
+        guard head !== tail else {
+            head = nil; tail = nil
+            return nodeToRemove
+        }
+        
+        nodeToRemove = tail
+        tail = tail?.prev
+        tail?.next = nil
+        return nodeToRemove
+    }
+    
+    private func updateHead(with node: Node<K, V>) {
+        guard head != nil else {
+            head = node; tail = node
+            return
+        }
+        node.prev = nil
+        head?.prev = node
+        node.next = head
+        head = node // Added after review
+    }
+}
