@@ -26,27 +26,31 @@ private final class Node<K: Hashable, V> {
     }
 }
 
-final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
+public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching { // Added `public` after review
     private var dict: [K: Node<K, V>] = [:]
     private var head: Node<K, V>?
     private var tail: Node<K, V>?
     private let lock = NSLock()
-    private(set) var capacity: Int
+    public private(set) var capacity: Int // Added `public` after review
     
     init(capacity: Int) {
+        precondition(capacity > 0) // Added after review
         self.capacity = capacity
     }
     
-    var size: Int { dict.count }
+    public var size: Int { // Added `public` after review
+        lock.lock(); defer { lock.unlock() } // Added Lock after review
+        return dict.count
+    }
     
-    func get(forKey key: K) -> V? {
+    public func get(forKey key: K) -> V? { // Added `public` after review
         lock.lock(); defer { lock.unlock() }
         guard let node = dict[key] else { return nil }
         self.moveToTheFront(node)
         return node.value
     }
     
-    func set(value: V, forKey key: K) {
+    public func set(value: V, forKey key: K) { // Added `public` after review
         lock.lock(); defer { lock.unlock() }
         
         // Check if the key already exits.
@@ -73,9 +77,10 @@ final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         dict[key] = node
     }
     
-    /// Helpers
+    /// Helpers - Private
     private func moveToTheFront(_ node: Node<K, V>) {
         if node === head { return }
+        if node === tail { tail = tail?.prev } // Added after review
         
         node.next?.prev = node.prev
         node.prev?.next = node.next
