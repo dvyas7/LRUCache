@@ -26,31 +26,31 @@ private final class Node<K: Hashable, V> {
     }
 }
 
-public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching { // Added `public` after review
+public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
     private var dict: [K: Node<K, V>] = [:]
     private var head: Node<K, V>?
     private var tail: Node<K, V>?
     private let lock = NSLock()
-    public private(set) var capacity: Int // Added `public` after review
+    public private(set) var capacity: Int
     
     public init(capacity: Int) {
-        precondition(capacity > 0) // Added after review
+        precondition(capacity > 0)
         self.capacity = capacity
     }
     
-    public var size: Int { // Added `public` after review
-        lock.lock(); defer { lock.unlock() } // Added Lock after review
+    public var size: Int {
+        lock.lock(); defer { lock.unlock() }
         return dict.count
     }
     
-    public func get(forKey key: K) -> V? { // Added `public` after review
+    public func get(forKey key: K) -> V? {
         lock.lock(); defer { lock.unlock() }
         guard let node = dict[key] else { return nil }
         self.moveToTheFront(node)
         return node.value
     }
     
-    public func set(value: V, forKey key: K) { // Added `public` after review
+    public func set(value: V, forKey key: K) {
         lock.lock(); defer { lock.unlock() }
         
         // Check if the key already exits.
@@ -80,7 +80,7 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching { // A
     /// Helpers - Private
     private func moveToTheFront(_ node: Node<K, V>) {
         if node === head { return }
-        if node === tail { tail = tail?.prev } // Added after review
+        if node === tail { tail = tail?.prev }
         
         node.next?.prev = node.prev
         node.prev?.next = node.next
@@ -91,7 +91,7 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching { // A
     private func removeFromBack() -> Node<K, V>? {
         var nodeToRemove: Node<K, V>? = nil
         guard head !== tail else {
-            nodeToRemove = head   // Added after review
+            nodeToRemove = head
             head = nil; tail = nil
             return nodeToRemove
         }
@@ -111,12 +111,15 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching { // A
         node.prev = nil
         head?.prev = node
         node.next = head
-        head = node // Added after review
+        head = node
     }
     
     /// Helpers - Public
     ///
     public func printCacheList() {
+        lock.lock()
+        defer { lock.unlock() }
+        
         var current = head
         while current != nil {
             defer { current = current?.next }
@@ -127,6 +130,6 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching { // A
                 print("[\(key) : \(value)]", terminator: "")
             }
         }
-        print() // Added from review. This forces a new line
+        print()
     }
 }
