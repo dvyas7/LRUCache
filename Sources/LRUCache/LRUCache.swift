@@ -8,15 +8,15 @@ public protocol Caching {
     associatedtype K: Hashable
     associatedtype V
     
-    func get(forKey: K) -> V?
-    func set(value: V, forKey: K)
     var capacity: Int { get }
     var size: Int { get }
+    
+    subscript(_ key: K) -> V? { get set }
 }
 
 private final class Node<K: Hashable, V> {
     let key: K
-    var value: V
+    var value: V?
     var next: Node?
     var prev: Node?
     
@@ -27,30 +27,45 @@ private final class Node<K: Hashable, V> {
 }
 
 public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
+    
     private var dict: [K: Node<K, V>] = [:]
     private var head: Node<K, V>?
     private var tail: Node<K, V>?
     private let lock = NSLock()
     public private(set) var capacity: Int
     
-    public init(capacity: Int) {
-        precondition(capacity > 0)
-        self.capacity = capacity
-    }
-    
     public var size: Int {
         lock.lock(); defer { lock.unlock() }
         return dict.count
     }
     
-    public func get(forKey key: K) -> V? {
+    public init(capacity: Int) {
+        precondition(capacity > 0)
+        self.capacity = capacity
+    }
+    
+    public subscript(key: K) -> V? {
+        get {
+            self.get(forKey: key)
+        }
+        set {
+            guard let value = newValue else {
+                self.removeFromCache(key)
+                return
+            }
+            self.set(value: value, forKey: key)
+        }
+    }
+    
+    private func get(forKey key: K) -> V? {
         lock.lock(); defer { lock.unlock() }
         guard let node = dict[key] else { return nil }
+        
         self.moveToTheFront(node)
         return node.value
     }
     
-    public func set(value: V, forKey key: K) {
+    private func set(value: V, forKey key: K) {
         lock.lock(); defer { lock.unlock() }
         
         // Check if the key already exits.
@@ -64,9 +79,7 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         // Key does not exist. Check for Capacity.
         // If Cache is at Capacity, then evict (remove tail)
         if dict.count == capacity {
-            if let removedNode = self.removeFromBack() {
-                dict[removedNode.key] = nil
-            }
+            self.removeFromCache()
         }
         
         // Create node and add to the front.
@@ -77,15 +90,31 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         dict[key] = node
     }
     
-    /// Helpers - Private
+    /// Helpers - Private Methods
+    private func removeFromCache(_ key: K? = nil) {
+        if let nodeKey = key {
+            dict[nodeKey] = nil
+            return
+        }
+        
+        if let nodeToRemove = self.removeFromBack() {
+            dict[nodeToRemove.key] = nil
+            return
+        }
+    }
+    
     private func moveToTheFront(_ node: Node<K, V>) {
         if node === head { return }
         if node === tail { tail = tail?.prev }
-        
+                
+        self.detach(node: node)
+        self.updateHead(with: node)
+    }
+    
+    private func detach(node: Node<K, V>) {
         node.next?.prev = node.prev
         node.prev?.next = node.next
-        
-        self.updateHead(with: node)
+        node.next = nil; node.prev = nil
     }
     
     private func removeFromBack() -> Node<K, V>? {

@@ -7,20 +7,20 @@ func example() async throws {
     
     let cache = LRUCache<Int, Int>(capacity: 3)
     
-    #expect(cache.get(forKey: 1) == nil)
+    #expect(cache[1] == nil)
     
-    cache.set(value: 10, forKey: 1)
-    cache.set(value: 20, forKey: 1)
-    cache.set(value: 30, forKey: 1)
+    cache[1] = 10
+    cache[1] = 20
+    cache[1] = 30
     
     #expect(cache.size == 1)
-    #expect(cache.get(forKey: 1) == 30)
+    #expect(cache[1] == 30)
     
     
-    cache.set(value: 40, forKey: 2)
-    cache.set(value: 56, forKey: 3)
-    cache.set(value: 6, forKey: 4)
-    cache.set(value: 17, forKey: 5)
+    cache[2] = 40
+    cache[3] = 56
+    cache[4] = 6
+    cache[5] = 17
     cache.printCacheList()
     #expect(cache.size == 3)
     
@@ -36,14 +36,14 @@ func testCacheConcurrency() async throws {
         for i in 0..<5 {
             print("i = \(i)")
             group.addTask {
-                cache.set(value: i, forKey: 1)
+                cache[1] = i
             }
         }
     }
     // Invariants that hold regardless of write order:
     #expect(cache.size == 1)
     
-    let value = cache.get(forKey: 1)
+    let value = cache[1]
     #expect(value != nil)
     #expect((0..<5).contains(value!))  // some writer's value won, don't care which
 }
@@ -51,17 +51,39 @@ func testCacheConcurrency() async throws {
 @Test
 func testCacheWorksWithStringTypes() async throws {
     let cache = LRUCache<String, String>(capacity: 3)
-    cache.set(value: "one", forKey: "1")
-    cache.set(value: "two", forKey: "2")
-    cache.set(value: "three", forKey: "3")
+    cache["1"] = "one"
+    cache["2"] = "two"
+    cache["3"] = "three"
     
-    #expect(cache.get(forKey: "1") == "one")
+    #expect(cache["1"] == "one")
     
-    cache.set(value: "four", forKey: "4")
-    cache.set(value: "six", forKey: "6")
+    cache["4"] = "four"
+    cache["6"] = "six"
     
     #expect(cache.size == 3)
-    #expect(cache.get(forKey: "2") == nil)
-    #expect(cache.get(forKey: "3") == nil)
+    #expect(cache["2"] == nil)
+    #expect(cache["3"] == nil)
     
+}
+
+@Test("Subscripting Example")
+func testUsingCacheBySubscript() async throws {
+    let cache = LRUCache<Int, Int>(capacity: 3)
+    
+    #expect(cache[1] == nil)
+    
+    cache[1] = 10
+    cache[1] = 20
+    cache[1] = 30
+    
+    #expect(cache.size == 1)
+    #expect(cache[1] == 30)
+    
+    
+    cache[2] = 40
+    cache[3] = 56
+    cache[4] = 6
+    cache[5] = 17
+    cache.printCacheList()
+    #expect(cache.size == 3)
 }
