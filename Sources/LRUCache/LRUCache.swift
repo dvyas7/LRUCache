@@ -99,11 +99,7 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching { // A
         nodeToRemove = tail
         tail = tail?.prev
         tail?.next = nil
-        
-        if let key = nodeToRemove?.key, let value = nodeToRemove?.value {
-            print("Evicting : [\(key) : \(value)]")
-            self.printCacheList()
-        }
+                
         return nodeToRemove
     }
     
