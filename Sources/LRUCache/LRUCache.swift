@@ -52,7 +52,7 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         set {
             lock.lock(); defer { lock.unlock() }
             guard let value = newValue else {
-                self.removeFromCache(key) // Cache[key] = nil called, trigger eviction
+                self.removeKeyFromCache(key) // Cache[key] = nil called, remove the key-value from Cache
                 return
             }
             self.set(value: value, forKey: key)
@@ -80,7 +80,7 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         // Key does not exist. Check for Capacity.
         // If Cache is at Capacity, then evict (remove tail)
         if dict.count == capacity {
-            self.removeFromCache()
+            self.triggerCacheEviction()
         }
         
         // Create node and add to the front.
@@ -91,20 +91,22 @@ public final class LRUCache<K: Hashable, V>: @unchecked Sendable, Caching {
         dict[key] = node
     }
     
-    private func removeFromCache(_ key: K? = nil) {
-        // Key was passed in. This means the key is getting removed.
-        // Detach the corresponding node and remove the key from dict.
-        if let nodeKey = key, let node = dict[nodeKey] {
-            self.detach(node: node)
-            dict[nodeKey] = nil
-            return
-        }
-        
-        // Key wasn't passed in, this could be capacity-forced eviction.
+    private func triggerCacheEviction() {
+        // This could be capacity-forced eviction due to cache being full.
         // Detach the tail node and remove the key from the dict.
         if let node = tail {
             self.detach(node: node)
             dict[node.key] = nil
+            return
+        }
+    }
+    
+    private func removeKeyFromCache(_ key: K) {
+        // Key was passed in. This means the key is getting removed.
+        // Detach the corresponding node and remove the key from dict.
+        if let node = dict[key] {
+            self.detach(node: node)
+            dict[key] = nil
             return
         }
     }
